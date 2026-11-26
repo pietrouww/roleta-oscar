@@ -312,6 +312,7 @@ export function toDisplayMessages(raw, rules, convId, ehAutomatica = () => false
   return raw.map((x) => {
     const c = autores.get(x.id);
     const base = { id: x.id, at: (x.created_at || 0) * 1000, texto: x.content || '' };
+    if (x.chegou_em) base.chegouEm = x.chegou_em * 1000; // entrou no sistema bem depois de ser enviada
     if (x.message_type === 2) return { ...base, tipo: 'sistema' };
     const anexos = (x.attachments || []).map((a) => {
       const tipo = tipoMidia(a);

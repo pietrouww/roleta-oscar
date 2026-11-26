@@ -480,3 +480,6 @@ html.escuro .modo-nota textarea { background: #3A3312; border-color: #8A7426; co
 .rapidas-lista { display: flex; flex-direction: column; }
 .rapida-linha { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
 .rapida-linha p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Mensagem antiga que só entrou no sistema depois */
+.meta-atraso { display: block; margin-top: 2px; font-size: 12px; font-style: italic; color: var(--sec); text-align: right; }

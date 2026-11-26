@@ -24,6 +24,14 @@ export function ehSistema(c) {
   return c.contactName === 'EvolutionAPI' || /^\+?123456$/.test(c.contactPhone || '');
 }
 
+/** Endereço do contato no WhatsApp (5541...@s.whatsapp.net), para consultar a hora real das mensagens. */
+export function jidDe(c) {
+  const id = String(c?.contactIdentifier || '');
+  if (id.endsWith('@s.whatsapp.net')) return id;
+  const tel = String(c?.contactPhone || '').replace(/\D/g, '');
+  return tel.length >= 10 ? `${tel}@s.whatsapp.net` : '';
+}
+
 /** Chave para reconhecer o mesmo cliente em números (caixas) diferentes: DDD + 8 últimos dígitos, ou o contato. */
 export function chaveContato(c) {
   const d = String(c.contactPhone || '').replace(/\D/g, '');
@@ -263,7 +271,8 @@ export class PendenciasEngine {
    */
   async avaliar(c, messages, now, marca = {}, orcamento = { restante: 0 }, ctx = {}) {
     const regras = classify(messages, { now, rules: this.config.rules, matchers: this.matchers });
-    const ultimaId = messages.length ? messages[messages.length - 1].id : null;
+    // A mais nova a chegar (maior id), não a de hora mais recente: mensagem antiga pode ser sincronizada depois
+    const ultimaId = messages.length ? messages.reduce((m, x) => (x.id > m ? x.id : m), messages[0].id) : null;
     let r = {
       pending: regras.pending,
       flags: regras.flags,
@@ -387,7 +396,7 @@ export class PendenciasEngine {
     for (const o of e.convs) {
       if (o.id === c.id || o.inboxId === c.inboxId || !inboxById.has(o.inboxId) || abertasIds.has(o.id) || o.lastActivityAt <= ref) continue;
       try {
-        const raw = await this.lerBrutas(o.id, { max: 20, lastActivityAt: o.lastActivityAt });
+        const raw = await this.lerBrutas(o.id, { max: 20, lastActivityAt: o.lastActivityAt, jid: jidDe(o) });
         out.push({ id: o.id, nome: inboxById.get(o.inboxId).name, messages: toClassifierMessages(raw, this.config.rules) });
       } catch (err) {
         this.log.error(`[pendencias] conversa ${o.id}:`, err.message);
@@ -417,8 +426,8 @@ export class PendenciasEngine {
     return this.drenando;
   }
 
-  lerBrutas(id, { max, lastActivityAt = null } = {}) {
-    if (this.mensagens) return this.mensagens.obter(id, { max, lastActivityAt });
+  lerBrutas(id, { max, lastActivityAt = null, jid = '' } = {}) {
+    if (this.mensagens) return this.mensagens.obter(id, { max, lastActivityAt, jid });
     return this.client.listMessages(id, max);
   }
 
@@ -454,7 +463,7 @@ export class PendenciasEngine {
   async messagesFor(c) {
     const cached = this.cache.get(c.id);
     if (cached && cached.lastActivityAt === c.lastActivityAt) return cached.messages;
-    const raw = await this.lerBrutas(c.id, { max: this.config.chatwoot.maxMessages, lastActivityAt: c.lastActivityAt });
+    const raw = await this.lerBrutas(c.id, { max: this.config.chatwoot.maxMessages, lastActivityAt: c.lastActivityAt, jid: jidDe(c) });
     const messages = toClassifierMessages(raw, this.config.rules);
     this.cache.set(c.id, { lastActivityAt: c.lastActivityAt, messages });
     return messages;

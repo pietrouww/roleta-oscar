@@ -375,6 +375,9 @@ function anexoHTML(a) {
   return `<a class="m-arquivo" href="${esc(a.url)}" target="_blank" rel="noopener">${IC_MIDIA}<span>${esc(a.nome)}<small>${kb}</small></span></a>`;
 }
 
+// Mensagem antiga que só entrou no sistema depois (o número ficou desconectado e sincronizou mais tarde)
+const atraso = (m) => (m.chegouEm ? `<span class="meta-atraso">chegou ao sistema ${esc(diaHora(m.chegouEm))}</span>` : '');
+
 function mensagemHTML(m) {
   if (m.tipo === 'sistema') return `<div class="aviso-sis" data-mid="${m.id}">${esc(m.texto)}</div>`;
   const anexos = (m.anexos || []).map(anexoHTML).join('');
@@ -382,10 +385,10 @@ function mensagemHTML(m) {
   if (m.tipo === 'nota') {
     return `<div class="balao nota" data-mid="${m.id}"><span class="autor">Nota interna · ${esc(m.autor)}</span>${anexos}${texto}<span class="meta">${hhmm(m.at)}</span></div>`;
   }
-  if (m.tipo === 'recebida') return `<div class="balao in" data-mid="${m.id}">${anexos}${texto}<span class="meta">${hhmm(m.at)}</span></div>`;
+  if (m.tipo === 'recebida') return `<div class="balao in" data-mid="${m.id}">${anexos}${texto}<span class="meta">${hhmm(m.at)}</span>${atraso(m)}</div>`;
   const ia = m.autorTipo === 'ia' && !m.auto;
   const falhou = m.status === 'failed';
-  return `<div class="balao out ${falhou ? 'falhou' : ''} ${m.auto ? 'auto' : ''}" data-mid="${m.id}"><span class="autor ${m.auto ? 'autor-auto' : ia ? 'autor-ia' : ''}">${m.auto ? 'Resposta automática' : `${ia ? '✦ ' : ''}${esc(m.autor || 'Equipe')}`}</span>${anexos}${texto}<span class="meta">${falhou ? 'Não enviada · ' : ''}${hhmm(m.at)} ${CHECKS}</span></div>`;
+  return `<div class="balao out ${falhou ? 'falhou' : ''} ${m.auto ? 'auto' : ''}" data-mid="${m.id}"><span class="autor ${m.auto ? 'autor-auto' : ia ? 'autor-ia' : ''}">${m.auto ? 'Resposta automática' : `${ia ? '✦ ' : ''}${esc(m.autor || 'Equipe')}`}</span>${anexos}${texto}<span class="meta">${falhou ? 'Não enviada · ' : ''}${hhmm(m.at)} ${CHECKS}</span>${atraso(m)}</div>`;
 }
 
 function desenharMensagens(novas) {

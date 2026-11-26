@@ -12,8 +12,9 @@ const ordenar = (lista) => {
 };
 
 export class CacheMensagens {
-  constructor(client, { maxEntradas = 400 } = {}) {
+  constructor(client, { maxEntradas = 400, horas = null } = {}) {
     this.client = client;
+    this.horas = horas; // troca a hora de chegada pela hora real do WhatsApp (opcional)
     this.maxEntradas = maxEntradas;
     this.mapa = new Map(); // conversaId -> { raw, completo, lastActivityAt, at }
     this.emCurso = new Map(); // conversaId -> Promise (evita buscas repetidas ao mesmo tempo)
@@ -38,7 +39,7 @@ export class CacheMensagens {
    * @param {{max?: number, lastActivityAt?: number|null}} opts `lastActivityAt` igual ao guardado = nada mudou, não consulta
    * @returns {Promise<{raw: object[], completo: boolean}>} `completo`: já tem a conversa desde a primeira mensagem
    */
-  async obterDetalhe(id, { max = 60, lastActivityAt = null } = {}) {
+  async obterDetalhe(id, { max = 60, lastActivityAt = null, jid = '' } = {}) {
     id = Number(id);
     const c = this.mapa.get(id);
     const cobre = c && (c.completo || c.raw.length >= max);
@@ -46,12 +47,12 @@ export class CacheMensagens {
 
     const chave = `${id}:${max}`;
     if (this.emCurso.has(chave)) return this.emCurso.get(chave);
-    const p = this._buscar(id, max, lastActivityAt, c).finally(() => this.emCurso.delete(chave));
+    const p = this._buscar(id, max, lastActivityAt, c, jid).finally(() => this.emCurso.delete(chave));
     this.emCurso.set(chave, p);
     return p;
   }
 
-  async _buscar(id, max, lastActivityAt, c) {
+  async _buscar(id, max, lastActivityAt, c, jid = '') {
     let raw;
     let completo;
     if (typeof this.client.listMessagesPage !== 'function') {
@@ -66,7 +67,7 @@ export class CacheMensagens {
         completo = true;
       } else {
         const corte = menorId(lote);
-        const maisNovo = c?.raw.length ? c.raw[c.raw.length - 1].id : null;
+        const maisNovo = c?.raw.length ? c.raw.reduce((m, x) => (x.id > m ? x.id : m), 0) : null;
         if (c && maisNovo != null && corte <= maisNovo) {
           // A página mais recente emenda com o que já estava guardado
           raw = ordenar([...c.raw.filter((x) => x.id < corte), ...lote]);
@@ -87,7 +88,14 @@ export class CacheMensagens {
         antes = novoMenor;
       }
     }
-    const entrada = { raw, completo, lastActivityAt: lastActivityAt ?? c?.lastActivityAt ?? null, at: Date.now() };
+    if (this.horas) {
+      try {
+        raw = ordenar(await this.horas.corrigir(raw, jid || c?.jid || ''));
+      } catch {
+        /* sem a hora real, fica a hora de chegada */
+      }
+    }
+    const entrada = { raw, completo, lastActivityAt: lastActivityAt ?? c?.lastActivityAt ?? null, at: Date.now(), jid: jid || c?.jid || '' };
     this.mapa.delete(id);
     this.mapa.set(id, entrada);
     while (this.mapa.size > this.maxEntradas) this.mapa.delete(this.mapa.keys().next().value);

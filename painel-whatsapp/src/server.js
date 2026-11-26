@@ -9,6 +9,7 @@ import { Midia } from './midia.js';
 import { DemoChatwootClient, DemoEvolutionClient, DemoAnalisador, prepararMidiaDemo } from './demo.js';
 import { EvolutionClient, slug } from './evolution.js';
 import { Nomes } from './nomes.js';
+import { HorasReais } from './horas.js';
 import { PendenciasEngine, ehSistema } from './pendencias.js';
 import { CacheMensagens } from './mensagens.js';
 import { Store } from './store.js';
@@ -157,15 +158,17 @@ async function listarConversas(status) {
   const convs = [...principais, ...emEspera];
   const dados = convs
     .filter((x) => porId.has(x.inboxId) && !ehSistema(x))
-    .sort((a, b) => b.lastActivityAt - a.lastActivityAt)
     .map((x) => {
       const i = porId.get(x.inboxId);
+      const real = horaRealDaUltima(x);
       return {
+        ...(real ? { sincronizadaDepois: true } : {}),
         id: x.id, status: x.status, contactId: x.contactId, contactName: x.contactName, contactPhone: x.contactPhone, contactIdentifier: x.contactIdentifier,
-        assigneeName: x.assigneeName, assigneeId: x.assigneeId, unread: x.unread, preview: x.preview, lastActivityAt: x.lastActivityAt,
+        assigneeName: x.assigneeName, assigneeId: x.assigneeId, unread: x.unread, preview: real && x.preview ? { ...x.preview, at: real } : x.preview, lastActivityAt: real || x.lastActivityAt,
         inbox: { id: i.id, name: i.name, color: i.color },
       };
-    });
+    })
+    .sort((a, b) => b.lastActivityAt - a.lastActivityAt);
   listaCache.set(status, { at: Date.now(), dados });
   return dados;
 }
@@ -224,6 +227,20 @@ app.get('/api/conversas', auth.require, async (req, res) => {
 
 const lidas = new Map(); // "usuario:conversa" -> id da última mensagem já marcada como lida
 
+// Hora real das mensagens: o Chatwoot guarda a hora de chegada; a Evolution guarda a hora do WhatsApp
+if (!config.demo) msgs.horas = new HorasReais({ evolution, logger: console });
+
+/** Hora da última mensagem de verdade, quando a última que chegou é uma mensagem antiga sincronizada depois. */
+function horaRealDaUltima(conv) {
+  const g = msgs.guardado(conv.id);
+  if (!g?.raw.length || g.lastActivityAt !== conv.lastActivityAt) return 0;
+  const conversa = g.raw.filter((m) => m.message_type === 0 || m.message_type === 1);
+  if (!conversa.length) return 0;
+  const ultimaAChegar = conversa.reduce((a, b) => (b.id > a.id ? b : a));
+  if (!ultimaAChegar.chegou_em) return 0;
+  return Math.max(...conversa.map((m) => m.created_at || 0)) * 1000;
+}
+
 // Mensagens brutas: usa o que o painel já leu (ex.: para servir uma mídia) ou busca só o que falta
 async function mensagensBrutas(id, max = 80, frescas = false) {
   const c = msgs.guardado(id);
@@ -242,7 +259,7 @@ app.get('/api/conversas/:id', auth.require, async (req, res) => {
       engine.rapido(60000).catch(() => null), // só espera se houve ação ou resposta agora há pouco
     ]);
     // Marca como lida só quando há mensagem nova (a tela consulta a cada poucos segundos)
-    const ultimaId = raw.length ? raw[raw.length - 1].id : 0;
+    const ultimaId = raw.reduce((m, x) => (x.id > m ? x.id : m), 0); // a mais nova a chegar (não a de hora mais recente)
     const chaveLida = `${req.user.id}:${id}`;
     if (tokenDe(req) && lidas.get(chaveLida) !== ultimaId) {
       lidas.set(chaveLida, ultimaId);
