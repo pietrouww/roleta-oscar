@@ -28,6 +28,8 @@ const PROMISE_PATTERNS = [
   /\b(ficamos|fico|fiquei|ficou) de\b/,
   /\bdeixa eu (ver|verificar|checar|confirmar|conferir|olhar)\b/,
   /\b(em breve|ja ja) (te |lhe )?(retorno|retornamos|respondo|respondemos|aviso|avisamos)\b/,
+  // "amanhã te aviso", "mais tarde te mando o orçamento"
+  /\b(amanha|mais tarde|depois|hoje ainda|ainda hoje|daqui a pouco|logo mais|segunda|terca|quarta|quinta|sexta|sabado) (eu |a gente )?(te |lhe )?(aviso|avisamos|retorno|retornamos|falo|chamo|mando|mandamos|envio|enviamos|confirmo|confirmamos|respondo|passo)\b/,
 ];
 
 // A IA (assistente virtual) passando a conversa para uma pessoa: "vou te conectar com nosso técnico"
@@ -81,14 +83,29 @@ const ACK_WORDS = new Set(('ok okay okk okkk blz beleza show perfeito certo comb
   'maravilha entendi entendido obrigado obrigada obg obgd brigado brigada valeu vlw muito mt agradeco grato grata de nada ' +
   'aguardo aguardando fico no aguardando aguardamos sim isso ai fechado feito pode ser sem problemas tranquilo tranquila ' +
   'bom dia boa tarde noite ate mais logo amanha tchau abraco abracos amem deus abencoe kkk kkkk kkkkk rs rsrs haha hahaha ' +
-  'e a o de pra para entao ja').split(' '));
+  'e a o de pra para entao ja ' +
+  // despedida, elogio e confirmação de recebimento ("obrigada pelo atendimento", "chegou certinho, valeu")
+  'pela pelo atencao atendimento ajuda carinho paciencia tenha um uma otimo excelente dia final fim semana ' +
+  'segunda terca quarta quinta sexta sabado domingo feliz sucesso deus abencoe abencoado abencoada forte beijo beijos bjs bj ' +
+  'ficou ficaram gostei amei adorei lindo linda maravilhoso maravilhosa perfeita recebi recebido recebida chegou chegaram ' +
+  'certinho aqui peguei retirei deu tudo funcionando funcionou resolvido resolvida resolveu salvou ' +
+  'qualquer coisa te chamo falo aviso volto retorno muitissimo demais vcs voces voce vc tmj nos ' +
+  'boa bom ate mais logo breve vez novamente sempre').split(' '));
+
+// Mensagem da equipe que, apesar de soar como promessa, está esperando o CLIENTE ("fico no aguardo do seu retorno",
+// "deixa eu ver, qual o modelo do aparelho?")
+const ESPERA_CLIENTE = [
+  /\b(aguardo|aguardamos|aguardando|no aguardo|esperando|espero)\b.{0,25}\b(seu|sua|teu|tua|o seu|a sua|voce|vc|retorno|resposta|confirmacao|pagamento|pix|comprovante|foto|fotos|decisao|ok)\b/,
+  /\b(qual|quais|pode (me )?(mandar|enviar|passar|confirmar|informar)|consegue (me )?(mandar|enviar|passar)|me (manda|envia|passa|confirma|informa)|tem como (me )?(mandar|enviar)|voce (tem|prefere|quer|pode)|vc (tem|prefere|quer|pode)|prefere|quer que)\b[^?]{0,80}\?\s*$/,
+];
 
 // Informes que não pedem resposta (cliente avisando, sem pergunta)
 const NO_REPLY_PATTERNS = [
   /^(ja )?(to|tou|estou|estamos|ja estou) (chegando|indo|saindo|a caminho|no caminho)\b/,
   /^(chego|chegamos|passo ai|passo la|vou passar) (em|daqui|logo|mais tarde|amanha|hoje|depois)\b/,
   /\b(fiz|fizemos|feito|mandei|enviei|ja fiz|ja mandei|ja enviei) (o )?(pix|pagamento|transferencia|deposito)\b(?!.*\?)/,
-  /^(vou|vamos) (ver|pensar|verificar|conversar|falar)( com\b.*)? e (te |lhe )?(aviso|falo|retorno|digo)\b/,
+  /^(vou|vamos) (ver|pensar|verificar|conversar|falar|olhar|decidir|confirmar|analisar)\b.{0,40}\b(e )?(te |lhe |depois )?(aviso|falo|retorno|digo|chamo|confirmo|volto)\b/,
+  /^qualquer (coisa|duvida) (eu )?(te |lhe )?(chamo|falo|aviso|procuro|mando mensagem)\b/,
   /^(depois|amanha|mais tarde) (te |lhe )?(aviso|falo|retorno|chamo)\b/,
   // Cliente avisando que vai até a loja ("ok, vou levar amanhã", "passo aí mais tarde")
   /^((ok|blz|beleza|certo|ta bom|combinado|entao|dai|ai|amanha|hoje|mais tarde|depois|eu|ja) )*(vou (ai|la|levar|passar|buscar|retirar|pegar|deixar)|passo (ai|la)|levo|busco|retiro|apareco|dou uma passada)\b/,
@@ -118,7 +135,8 @@ export function buildMatchers(rules = {}) {
     },
     isPromise: (text) => {
       const n = normalize(text);
-      return !!n && promise.some((re) => re.test(n));
+      if (!n || !promise.some((re) => re.test(n))) return false;
+      return !ESPERA_CLIENTE.some((re) => re.test(n)); // na verdade está esperando o cliente
     },
     isAttendantRequest: (text) => {
       const n = normalize(text);
@@ -141,7 +159,9 @@ export function buildMatchers(rules = {}) {
       if (temPergunta) return 'pergunta';
       if (CLOSING.test(words) || words.split(' ').every((w) => ACK_WORDS.has(w))) return null;
       if (supplierQuote(n)) return null;
-      if (NO_REPLY_PATTERNS.some((re) => re.test(words))) return null;
+      // Avisos ("vou ver e te falo", "amanhã levo aí"), também depois de "ok", "perfeito, obrigado"...
+      const semAck = words.replace(/^((ok|okay|blz|beleza|show|perfeito|perfeita|certo|combinado|otimo|otima|obrigad[oa]|muito obrigad[oa]|valeu|vlw|ta bom|tudo bem|entendi|sim|joia|top|maravilha|fechado) )+/, '');
+      if (NO_REPLY_PATTERNS.some((re) => re.test(words) || re.test(semAck))) return null;
       if (REQUEST_WORDS.test(words)) return 'pedido';
       return 'mensagem';
     },

@@ -24,6 +24,13 @@ export function ehSistema(c) {
   return c.contactName === 'EvolutionAPI' || /^\+?123456$/.test(c.contactPhone || '');
 }
 
+/** Próximo passo que é só esperar o cliente ("Aguardar o cliente responder sobre o valor"). */
+export function esperaCliente(passo) {
+  const n = String(passo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // O que se espera tem que ser o cliente, logo depois de "aguardar" ("aguardar a peça chegar e avisar o cliente" não vale)
+  return /^(apenas |so )?(aguardar|esperar) (o |a |pelo |pela |que o |que a )?((retorno|resposta|confirmacao|decisao|pagamento|contato|mensagem|retorno ou resposta) (do |da )?)?(cliente|ele|ela)\b/.test(n);
+}
+
 /** Endereço do contato no WhatsApp (5541...@s.whatsapp.net), para consultar a hora real das mensagens. */
 export function jidDe(c) {
   const id = String(c?.contactIdentifier || '');
@@ -326,6 +333,11 @@ export class PendenciasEngine {
             };
           } else if (repasse && r.flags[0]) {
             r.flags[0].viaIa = true;
+          }
+          // A própria análise diz que o próximo passo é esperar o cliente: a vez é dele, não é pendência
+          // (a não ser que o cliente tenha pedido atendente ou a IA tenha chamado a equipe)
+          if (r.pending && !marca.manual && !regras.flags.some((f) => f.type === 'pediu_atendente') && esperaCliente(r.proximoPasso)) {
+            r = { pending: false, flags: [], since: null, urgencia: null, resumo: r.resumo, proximoPasso: r.proximoPasso, fonte: 'ia' };
           }
           // A IA de atendimento respondeu por último (passou preço, prazo, endereço) e o cliente não escreveu
           // depois: não é "sem resposta". A análise às vezes erra isso; a ordem das mensagens não deixa dúvida.

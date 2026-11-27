@@ -24,7 +24,7 @@ export class ErroIA extends Error {
 }
 
 // Muda quando as instruções da análise mudam: o que estava guardado é refeito com as novas
-const VERSAO_REGRAS = 'r3';
+const VERSAO_REGRAS = 'r4';
 
 export const TIPOS = ['pediu_atendente', 'retorno_prometido', 'sem_resposta', 'nenhuma'];
 export const URGENCIAS = ['alta', 'media', 'baixa'];
@@ -73,7 +73,8 @@ A conversa é pendente sempre que o cliente está aguardando um retorno ou ficou
 - "sem_resposta": o cliente perguntou, pediu, reclamou ou mandou algo que precisa de resposta, e ninguém respondeu de forma útil. Áudio ou imagem do cliente sem resposta depois também conta, e também um cumprimento ("boa tarde") que abre uma conversa nova.
 
 NÃO é pendente (tipo "nenhuma") quando:
-- a equipe respondeu por completo e o cliente só agradeceu, confirmou ou se despediu ("ok", "aguardo", "obrigado");
+- a vez é do CLIENTE: a equipe (ou a IA) respondeu, perguntou algo, pediu foto, modelo, confirmação ou pagamento, ou mandou orçamento, e falta o cliente responder, decidir, pagar ou trazer o aparelho. Se o próximo passo seria "aguardar o cliente", a resposta é pendente=false;
+- a equipe respondeu por completo e o cliente só agradeceu, elogiou, confirmou, combinou ou se despediu ("ok", "obrigado pelo atendimento", "chegou certinho", "até amanhã", "bom fim de semana"), sem pedir nada novo;
 - o cliente só avisou algo que não pede resposta ("estou chegando", "fiz o pix", "depois te aviso");
 - a equipe fez uma pergunta ou mandou orçamento/proposta e está esperando o CLIENTE responder;
 - a mensagem é oferta de fornecedor, tabela de preços enviada à empresa, propaganda, corrente, spam ou aviso automático que não pede resposta;
