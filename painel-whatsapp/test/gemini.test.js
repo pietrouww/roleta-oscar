@@ -115,3 +115,11 @@ test('ClienteGemini tenta de novo uma vez em erro do servidor', async () => {
   const c = new ClienteGemini({ apiKey: 'k', fetchFn: f.fn });
   assert.equal(await c.gerar({ model: 'm', sistema: 's', texto: 't', esquema: { type: 'object' } }), '{"x":1}');
 });
+
+test('a mesma conversa pedida duas vezes ao mesmo tempo gera uma chamada só', async () => {
+  const f = fetchFalso([ok(JSON.stringify(analise)), ok(JSON.stringify(analise))]);
+  const ia = gemini(f);
+  const [a, b] = await Promise.all([ia.analisar(5, msgs, agora), ia.analisar(5, msgs, agora)]);
+  assert.equal(f.pedidos.length, 1);
+  assert.deepEqual(a, b);
+});

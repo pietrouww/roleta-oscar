@@ -260,6 +260,16 @@ export class Analisador {
     const pronto = this.emCache(convId, messages, outros);
     if (pronto) return pronto;
     if (!this.disponivel) return null;
+    // A mesma conversa, no mesmo estado, já está sendo analisada (varredura e fila ao mesmo tempo): espera essa
+    const chave = `${convId}|${chaveDe(messages, outros)}`;
+    this.emCurso ||= new Map();
+    if (this.emCurso.has(chave)) return this.emCurso.get(chave);
+    const p = this._analisar(convId, messages, now, outros).finally(() => this.emCurso.delete(chave));
+    this.emCurso.set(chave, p);
+    return p;
+  }
+
+  async _analisar(convId, messages, now, outros) {
 
     const transcricao = montarTranscricao(messages, { now, timeZone: this.timeZone, outros, ehAuto: this.ehAuto });
     try {
