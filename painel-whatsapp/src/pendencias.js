@@ -167,6 +167,7 @@ export class PendenciasEngine {
     const all = [];
     const continuadas = {};
     const quem = {};
+    const vistas = new Map(); // todas as conversas avaliadas (pendentes ou não), para o "zerar"
     const ignoradosSet = this.ignorados();
     const etiquetaIgnorar = this.config.labels.ignorar;
     const marcas = this.marcas.getMarks();
@@ -226,6 +227,7 @@ export class PendenciasEngine {
           };
           const result = await this.avaliar(c, messages, now, marcas[c.id], orcamento, ctx);
           all.push({ conv: c, result });
+          if (result.ultimaMsg != null) vistas.set(c.id, { id: c.id, ultimaMsg: result.ultimaMsg, ultimaAt: result.ultimaAt });
           if (result.atendimento?.ia) quem[c.id] = result.atendimento;
           if (result.continuouEm) continuadas[c.id] = result.continuouEm;
           if (!result.pending) continue;
@@ -256,6 +258,7 @@ export class PendenciasEngine {
     if (this.config.labels.sync && !esperandoIa) await this.syncLabels(all).catch((e) => this.log.error('[labels]', e.message));
     if (esperandoIa) this.drenarFilaIa();
 
+    this.vistas = vistas;
     this.last = {
       updatedAt: now,
       items,
@@ -518,7 +521,12 @@ export class PendenciasEngine {
   zerar({ ate = null, por = '' } = {}) {
     const r = this.last;
     if (!r) return { zeradas: 0 };
-    const alvo = [...r.items, ...(r.adiadas || [])].filter((i) => ate == null || (i.ultimaAt ?? i.since ?? 0) < ate);
+    // Vale para todas as conversas abertas, não só as que estão na lista agora: uma conversa antiga que ainda
+    // esperava a análise da IA não pode voltar a aparecer depois de zerada.
+    const porId = new Map([...(this.vistas || new Map()).values()].map((v) => [v.id, v]));
+    for (const i of [...r.items, ...(r.adiadas || [])]) porId.set(i.id, i);
+    const listadas = new Set([...r.items, ...(r.adiadas || [])].map((i) => i.id));
+    const alvo = [...porId.values()].filter((i) => i.ultimaMsg != null && (ate == null || (i.ultimaAt ?? i.since ?? 0) < ate));
     const em = Date.now();
     for (const i of alvo) {
       this.marcas.setMark(i.id, 'dispensa', { ultimaMsg: i.ultimaMsg, por, em, zerado: true });
@@ -526,7 +534,7 @@ export class PendenciasEngine {
       this.marcas.setMark(i.id, 'manual', null);
     }
     if (alvo.length) this.invalidate();
-    return { zeradas: alvo.length };
+    return { zeradas: alvo.filter((i) => listadas.has(i.id)).length, conversas: alvo.length };
   }
 
   async syncLabels(all) {
