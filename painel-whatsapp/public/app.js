@@ -1052,6 +1052,47 @@ $('#btn-atualizar').addEventListener('click', async () => {
   }
 });
 
+// ---------- Zerar pendências ----------
+function inicioDeHoje() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+function contarParaZerar() {
+  const todas = [...(state.pend?.items || []), ...(state.pend?.adiadas || [])];
+  const hoje = inicioDeHoje();
+  return { todas: todas.length, antigas: todas.filter((i) => (i.ultimaAt ?? i.since ?? 0) < hoje).length };
+}
+$('#btn-zerar').addEventListener('click', () => {
+  const n = contarParaZerar();
+  const [antigas, todas] = $$('#zerar-dialog [data-zerar]');
+  antigas.textContent = n.antigas ? `Zerar as de antes de hoje (${n.antigas})` : 'Nenhuma pendência de antes de hoje';
+  antigas.disabled = !n.antigas;
+  todas.textContent = n.todas ? `Zerar todas, inclusive as de hoje (${n.todas})` : 'Nenhuma pendência agora';
+  todas.disabled = !n.todas;
+  delete todas.dataset.certeza;
+  $('#zerar-dialog').showModal();
+});
+$('#zerar-dialog').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-zerar]');
+  if (!b || b.disabled) return;
+  if (b.dataset.zerar === 'todas' && b.dataset.certeza !== '1') { // segundo toque confirma
+    b.dataset.certeza = '1';
+    b.textContent = 'Toque de novo para zerar todas';
+    return;
+  }
+  b.disabled = true;
+  try {
+    const r = await api('/api/pendencias/zerar', { method: 'POST', body: { quais: b.dataset.zerar } });
+    $('#zerar-dialog').close();
+    toast(r.zeradas ? `${r.zeradas} pendência${r.zeradas > 1 ? 's zeradas' : ' zerada'}` : 'Nada para zerar');
+    await recarregarListas(true);
+  } catch (err) {
+    toast(err.message);
+    b.disabled = false;
+  }
+});
+
 async function carregarPendencias(forcar = false) {
   try {
     state.pend = await api(`/api/pendencias${forcar ? '?atualizar=1' : ''}`);

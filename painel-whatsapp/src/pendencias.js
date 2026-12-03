@@ -386,6 +386,7 @@ export class PendenciasEngine {
       atendimento: regras.atendimento,
       lastHumanName: regras.lastHumanName,
       ultimaMsg: ultimaId,
+      ultimaAt: messages.length ? Math.max(...messages.map((x) => x.at || 0)) : null, // hora real da última mensagem
     };
   }
 
@@ -503,10 +504,29 @@ export class PendenciasEngine {
       fonte: r.fonte,
       adiadaAte: r.adiadaAte || null,
       ultimaMsg: r.ultimaMsg,
+      ultimaAt: r.ultimaAt || null,
       aiInvolved: r.aiInvolved,
       lastHumanName: r.lastHumanName,
       url: pub ? `${pub}/app/accounts/${this.config.chatwoot.accountId}/conversations/${c.id}` : '',
     };
+  }
+
+  /**
+   * Zera pendências de uma vez: marca como "não é pendência" as conversas pendentes (e adiadas) cuja última
+   * mensagem é anterior a `ate` (ou todas, sem `ate`). Se o cliente escrever de novo, a conversa volta a ser avaliada.
+   */
+  zerar({ ate = null, por = '' } = {}) {
+    const r = this.last;
+    if (!r) return { zeradas: 0 };
+    const alvo = [...r.items, ...(r.adiadas || [])].filter((i) => ate == null || (i.ultimaAt ?? i.since ?? 0) < ate);
+    const em = Date.now();
+    for (const i of alvo) {
+      this.marcas.setMark(i.id, 'dispensa', { ultimaMsg: i.ultimaMsg, por, em, zerado: true });
+      this.marcas.setMark(i.id, 'adiar', null);
+      this.marcas.setMark(i.id, 'manual', null);
+    }
+    if (alvo.length) this.invalidate();
+    return { zeradas: alvo.length };
   }
 
   async syncLabels(all) {

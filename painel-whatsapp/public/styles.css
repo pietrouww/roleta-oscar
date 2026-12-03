@@ -483,3 +483,11 @@ html.escuro .modo-nota textarea { background: #3A3312; border-color: #8A7426; co
 
 /* Mensagem antiga que só entrou no sistema depois */
 .meta-atraso { display: block; margin-top: 2px; font-size: 12px; font-style: italic; color: var(--sec); text-align: right; }
+
+/* Zerar pendências */
+.topo-linha #btn-zerar { margin-left: auto; margin-right: 4px; min-height: 44px; }
+.zerar-opcoes { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.zerar-opcoes button { min-height: 48px; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.zerar-opcoes button:disabled { opacity: .5; cursor: default; }
+.btn-perigo { background: transparent; color: #C0362C; border: 1px solid #C0362C; }
+html.escuro .btn-perigo { color: #FF6B5E; border-color: #FF6B5E; }

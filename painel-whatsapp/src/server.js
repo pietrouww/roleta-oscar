@@ -16,7 +16,7 @@ import { Store } from './store.js';
 import { PushService } from './push.js';
 import { Scheduler } from './scheduler.js';
 import { createAuth } from './auth.js';
-import { zonedParts } from './time.js';
+import { zonedParts, inicioDoDia } from './time.js';
 import { prepararChatwoot } from './setup.js';
 
 const problems = validateConfig();
@@ -471,6 +471,20 @@ app.post('/api/conversas/:id/dispensar', auth.require, (req, res) => {
   store.setMark(id, 'adiar', null);
   engine.invalidate();
   res.json({ ok: true });
+});
+
+// Zerar pendências de uma vez: "antigas" (última mensagem antes de hoje) ou "todas"
+app.post('/api/pendencias/zerar', auth.require, async (req, res) => {
+  const quais = req.body?.quais === 'todas' ? 'todas' : 'antigas';
+  try {
+    await engine.rapido(0); // parte da lista mais recente
+    const ate = quais === 'todas' ? null : inicioDoDia(config.timezone);
+    const r = engine.zerar({ ate, por: req.user.name });
+    console.log(`[pendencias] ${req.user.name} zerou ${r.zeradas} pendência(s) (${quais})`);
+    res.json(r);
+  } catch (err) {
+    falhaChatwoot(res, err, 'Não foi possível zerar as pendências');
+  }
 });
 
 // Áudios, fotos, vídeos e arquivos das conversas

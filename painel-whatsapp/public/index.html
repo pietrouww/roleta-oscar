@@ -79,6 +79,7 @@
     <header class="topo">
       <div class="topo-linha">
         <h1>Pendências</h1>
+        <button id="btn-zerar" class="link-btn" type="button">Zerar</button>
         <button id="btn-atualizar" class="icone-btn" aria-label="Analisar agora">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path></svg>
         </button>
@@ -222,6 +223,18 @@
 <dialog id="folha-acoes" class="folha" aria-labelledby="acoes-titulo">
   <div class="folha-topo"><button class="link-btn" data-fechar>Fechar</button><h2 id="acoes-titulo">Ações</h2><span></span></div>
   <div id="acoes-lista" class="folha-corpo acoes"></div>
+</dialog>
+
+<!-- Zerar pendências -->
+<dialog id="zerar-dialog" class="folha" aria-labelledby="zerar-titulo">
+  <div class="folha-topo"><button class="link-btn" data-fechar>Cancelar</button><h2 id="zerar-titulo">Zerar pendências</h2><span></span></div>
+  <div class="folha-corpo">
+    <p class="sec pequeno">As conversas saem da lista de pendências. Se o cliente escrever de novo, a conversa volta a ser analisada normalmente. Nada é apagado nem enviado ao cliente.</p>
+    <div class="zerar-opcoes">
+      <button type="button" class="btn-verde" data-zerar="antigas"></button>
+      <button type="button" class="btn-perigo" data-zerar="todas"></button>
+    </div>
+  </div>
 </dialog>
 
 <!-- Respostas rápidas: criar e apagar -->

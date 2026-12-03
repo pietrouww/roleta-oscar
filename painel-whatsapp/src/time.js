@@ -32,3 +32,12 @@ export function inWindow(hhmm, windowSpec) {
   if (!from || !to) return true;
   return hhmm >= from && hhmm <= to;
 }
+
+/** Meia-noite de hoje (no fuso informado), em milissegundos. */
+export function inicioDoDia(timeZone, agora = new Date()) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const p = Object.fromEntries(fmt.formatToParts(agora).map((x) => [x.type, Number(x.value)]));
+  const local = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  const desvio = local - Math.floor(agora.getTime() / 1000) * 1000; // diferença do fuso para UTC
+  return Date.UTC(p.year, p.month - 1, p.day) - desvio;
+}
